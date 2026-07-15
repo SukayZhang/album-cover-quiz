@@ -66,26 +66,79 @@
   .start-screen {
     align-items: center;
     justify-content: center;
-    padding: 16px 24px 32px;            /* 上面太空:padding-top 48→16 */
-    background: #F5F5F7;            /* 跟答题页一致的浅色背景 */
+    padding: 0 24px 32px;
+    background: linear-gradient(180deg, #DCFCE7 0%, #F5F5F7 45%);
     overflow: hidden;
   }
-  .start-title-img {
-    width: 200px;                    /* 标题切图缩小:280→200 */
-    max-width: 60%;
-    height: auto;
-    display: block;
-    margin-bottom: 20px;                /* 同步减小标题下间距 28→20 */
+  /* 顶部固定 header(返回 + 排行榜) */
+  .start-header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 10;
+  }
+  .start-back {
+    background: none;
+    border: none;
+    font-size: 28px;
+    color: #1A1A1A;
+    cursor: pointer;
+    padding: 8px;
+    line-height: 1;
+    font-family: inherit;
+  }
+  .start-leaderboard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 4px;
+    line-height: 1.1;
+  }
+  .start-leaderboard .trophy {
+    font-size: 24px;
+    line-height: 1;
+  }
+  .start-leaderboard .label {
+    font-size: 12px;
+    color: #1A1A1A;
+    margin-top: 2px;
   }
 
-  /* ---- 3D 圆柱体轮播 (Originkit RoundCarousel 规格实现) ---- */
+  /* 标题文字(2行加粗黑字) */
+  .start-title {
+    font-size: 48px;
+    font-weight: 900;
+    color: #1A1A1A;
+    letter-spacing: 4px;
+    line-height: 1.1;
+    margin-top: 64px;
+    margin-bottom: 0;
+  }
+  .start-subtitle {
+    font-size: 32px;
+    font-weight: 900;
+    color: #1A1A1A;
+    letter-spacing: 4px;
+    line-height: 1.1;
+    margin-bottom: 24px;
+  }
+
+  /* ---- 3D 圆柱体轮播 ---- */
   .carousel-stage {
     width: 100%;
     height: 260px;
-    perspective: 3000px;          /* API: perspective */
-    overflow: visible;             /* 浅色背景下,允许两侧卡片溢出显示 */
+    perspective: 3000px;
+    overflow: visible;
     position: relative;
-    margin-bottom: 32px;             /* 轮播和规则之间拉大间距 */
+    margin-bottom: 32px;
     cursor: grab;
     -webkit-user-select: none;
     user-select: none;
@@ -96,7 +149,7 @@
     height: 100%;
     position: relative;
     transform-style: preserve-3d;
-    transform: rotateX(-7deg) rotateY(0deg);  /* API: tilt */
+    transform: rotateX(-7deg) rotateY(0deg);
     will-change: transform;
   }
   .carousel-card {
@@ -104,13 +157,12 @@
     left: 50%;
     top: 50%;
     transform-style: preserve-3d;
-    /* transform 由 JS 设: translate(-50%,-50%) rotateY(angle) translateZ(radius) */
   }
   .carousel-card-front,
   .carousel-card-back {
     position: absolute;
     inset: 0;
-    border-radius: 22px;           /* API: cornerRadius */
+    border-radius: 22px;
     background-size: cover;
     background-position: center;
     box-shadow: 0 4px 20px rgba(0,0,0,0.4);
@@ -119,21 +171,21 @@
   }
   .carousel-card-back {
     transform: rotateY(180deg);
-    filter: brightness(0.35) scaleX(-1);  /* API: innerDim = 3.5 → brightness 0.35 */
+    filter: brightness(0.35) scaleX(-1);
   }
 
   .start-rules {
     background: #fff;
     border-radius: 16px;
     padding: 18px 22px;
-    margin-bottom: 36px;             /* 规则和按钮之间拉大间距 */
+    margin-bottom: 36px;
     width: 100%;
     box-shadow: 0 1px 3px rgba(0,0,0,0.04);
   }
   .rule {
     font-size: 14px;
     color: #4B5563;
-    line-height: 1.9;                /* 加大行距 */
+    line-height: 1.9;
     display: flex;
     align-items: center;
   }
@@ -148,7 +200,7 @@
   }
   .start-screen .btn {
     width: 100%;
-    padding: 18px 32px;              /* 按钮加高 */
+    padding: 18px 32px;
     font-size: 17px;
   }
 
@@ -296,7 +348,7 @@
     height: 100%;
     background-size: cover;
     background-position: center;
-    transition: transform .7s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform .35s cubic-bezier(0.4, 0, 0.2, 1);
     will-change: transform;
   }
 
@@ -461,9 +513,17 @@
 
   <!-- ============ 开始页 ============ -->
   <div class="screen start-screen" id="startScreen">
-    <img class="start-title-img" src="assets/title.png" alt="超特写专辑猜谜">
+    <div class="start-header">
+      <button class="start-back" id="startBackBtn">‹</button>
+      <button class="start-leaderboard" id="leaderboardBtn">
+        <span class="trophy">🏆</span>
+        <span class="label">排行榜</span>
+      </button>
+    </div>
 
-    <!-- 3D 圆柱体封面轮播 (Originkit RoundCarousel 规格实现) -->
+    <div class="start-title">超特写</div>
+    <div class="start-subtitle">专辑猜谜</div>
+
     <div class="carousel-stage" id="carouselStage">
       <div class="carousel-ring" id="carouselRing"></div>
     </div>
@@ -960,7 +1020,7 @@ function initRoundCarousel(config) {
 
 /* ---- 初始化首页轮播 ---- */
 initRoundCarousel({
-  images: ALBUMS.map(a => a.img),    // 16 张周杰伦专辑封面
+  images: ALBUMS.map(a => a.img),
   imageWidth: 130,
   imageHeight: 130,
   spacing: 3,
@@ -978,6 +1038,8 @@ initRoundCarousel({
  * 事件绑定
  * ============================================================ */
 $('startBtn').onclick = startGame;
+$('startBackBtn').onclick = () => { history.back(); };
+$('leaderboardBtn').onclick = () => { alert('排行榜功能开发中…'); };
 $('restartBtn').onclick = startGame;
 $('backToStartBtn').onclick = () => {
   clearInterval(state.sessionTimer);

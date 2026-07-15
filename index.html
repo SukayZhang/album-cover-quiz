@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>超特写专辑猜谜</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: #2A2A2A;
+    color: #1A1A1A;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0 auto;
+    background: #F5F5F7;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: #F5F5F7;
+    transition: opacity .3s;
+  }
+  .screen.hidden { display: none; }
+
+  /* ============ 通用按钮 ============ */
+  .btn {
+    border: none;
+    border-radius: 28px;
+    padding: 16px 32px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform .15s, box-shadow .15s, background .2s;
+    width: 100%;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: #2DCC70;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(45,204,112,0.3);
+  }
+  .btn-primary:active { background: #25A85B; }
+  .btn-secondary {
+    background: #fff;
+    color: #1A1A1A;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* ============ 开始页 ============ */
+  .start-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px 32px;            /* 上面太空:padding-top 48→16 */
+    background: #F5F5F7;            /* 跟答题页一致的浅色背景 */
+    overflow: hidden;
+  }
+  .start-title-img {
+    width: 200px;                    /* 标题切图缩小:280→200 */
+    max-width: 60%;
+    height: auto;
+    display: block;
+    margin-bottom: 20px;                /* 同步减小标题下间距 28→20 */
+  }
+
+  /* ---- 3D 圆柱体轮播 (Originkit RoundCarousel 规格实现) ---- */
+  .carousel-stage {
+    width: 100%;
+    height: 260px;
+    perspective: 3000px;          /* API: perspective */
+    overflow: visible;             /* 浅色背景下,允许两侧卡片溢出显示 */
+    position: relative;
+    margin-bottom: 32px;             /* 轮播和规则之间拉大间距 */
+    cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .carousel-stage:active { cursor: grabbing; }
+  .carousel-ring {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transform: rotateX(-7deg) rotateY(0deg);  /* API: tilt */
+    will-change: transform;
+  }
+  .carousel-card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform-style: preserve-3d;
+    /* transform 由 JS 设: translate(-50%,-50%) rotateY(angle) translateZ(radius) */
+  }
+  .carousel-card-front,
+  .carousel-card-back {
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;           /* API: cornerRadius */
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+  .carousel-card-back {
+    transform: rotateY(180deg);
+    filter: brightness(0.35) scaleX(-1);  /* API: innerDim = 3.5 → brightness 0.35 */
+  }
+
+  .start-rules {
+    background: #fff;
+    border-radius: 16px;
+    padding: 18px 22px;
+    margin-bottom: 36px;             /* 规则和按钮之间拉大间距 */
+    width: 100%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .rule {
+    font-size: 14px;
+    color: #4B5563;
+    line-height: 1.9;                /* 加大行距 */
+    display: flex;
+    align-items: center;
+  }
+  .rule::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: #2DCC70;
+    border-radius: 50%;
+    margin-right: 12px;
+    flex-shrink: 0;
+  }
+  .start-screen .btn {
+    width: 100%;
+    padding: 18px 32px;              /* 按钮加高 */
+    font-size: 17px;
+  }
+
+  /* ============ 游戏中 ============ */
+  .game-header {
+    background: linear-gradient(180deg, #E8F5E9 0%, rgba(245,245,247,0) 100%);
+    padding: 16px 20px 56px;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .game-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .back-btn {
+    background: none;
+    border: none;
+    font-size: 28px;
+    color: #1A1A1A;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    line-height: 1;
+    font-family: inherit;
+  }
+  .header-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #1A1A1A;
+    flex: 1;
+    text-align: center;
+    margin: 0 -4px 0 0;
+  }
+  .timer-pill {
+    background: #fff;
+    border: 1px solid #E5E7EB;
+    border-radius: 18px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #1A1A1A;
+    font-weight: 500;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .game-body {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 24px;
+    margin-top: -16px;                /* 整体下移: -40→-16, 倒计时/封面/题目往下挪 */
+    overflow: hidden;
+  }
+
+  .counter-pill {
+    position: absolute;
+    top: 0;
+    left: 24px;
+    background: #fff;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 5px 14px;
+    font-size: 13px;
+    color: #1A1A1A;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .counter-pill .diff-inline {
+    font-size: 12px;
+    font-weight: 500;
+    color: #2DCC70;
+  }
+
+  /* 倒计时圆环 */
+  .countdown-wrap {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 4px;
+    z-index: 5;
+    transition: opacity .25s, transform .25s;
+  }
+  .countdown-wrap.is-hidden {
+    opacity: 0;
+    transform: scale(0.6);
+    pointer-events: none;
+  }
+  .countdown-ring {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+  .countdown-ring circle {
+    fill: none;
+    stroke-width: 5;
+  }
+  .countdown-ring .bg-ring { stroke: #E5E7EB; }
+  .countdown-ring .fg-ring {
+    stroke: #2DCC70;
+    stroke-linecap: round;
+    transition: stroke-dashoffset .95s linear, stroke .3s;
+  }
+  .countdown-wrap.warning .fg-ring { stroke: #FF6B6B; }
+  .countdown-num {
+    position: absolute;
+    top: 8px; left: 8px;
+    width: 60px;
+    height: 60px;
+    background: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #1A1A1A;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    transition: color .3s, transform .3s;
+  }
+  .countdown-wrap.warning .countdown-num {
+    color: #FF6B6B;
+    animation: pulse 1s infinite;
+  }
+
+  /* 封面 */
+  .cover-frame {
+    width: 280px;
+    height: 280px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+    margin: 24px 0 20px;
+    position: relative;
+    background: #ddd;
+  }
+  .cover-inner {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center;
+    transition: transform .7s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+  }
+
+  .question {
+    font-size: 17px;
+    color: #1A1A1A;
+    font-weight: 600;
+    margin-bottom: 18px;
+  }
+
+  /* 选项 */
+  .options {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .option {
+    background: #fff;
+    border: none;
+    border-radius: 26px;
+    padding: 16px 22px;
+    font-size: 15px;
+    color: #1A1A1A;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    transition: background .3s, color .3s, transform .2s, box-shadow .3s;
+    font-family: inherit;
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+  }
+  .option:active:not(.disabled) { transform: scale(0.98); }
+  .option.disabled { pointer-events: none; }
+  .option.correct {
+    background: #2DCC70;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(45,204,112,0.35);
+  }
+  .option.wrong {
+    background: #FF6B6B;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(255,107,107,0.35);
+  }
+  .option-letter { font-weight: 500; margin-right: 4px; }
+  .option-mark {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%) scale(0.5);
+    font-size: 22px;
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity .25s, transform .35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .option.correct .option-mark,
+  .option.wrong .option-mark {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+
+  .menu-icon {
+    position: absolute;
+    bottom: 20px;
+    left: 24px;
+    font-size: 26px;
+    color: #1A1A1A;
+    cursor: pointer;
+    line-height: 1;
+    user-select: none;
+  }
+
+  /* ============ 反馈弹窗 ============ */
+  .feedback {
+    position: absolute;
+    top: 96px;
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+    z-index: 100;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: transform .5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity .35s;
+  }
+  .feedback.show {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  .feedback-img {
+    display: block;
+    max-width: 280px;
+    height: auto;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.15));
+  }
+
+  /* ============ 结束页 ============ */
+  .end-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 40px 32px;
+  }
+  .end-title {
+    font-size: 18px;
+    color: #6B7280;
+    margin-bottom: 12px;
+  }
+  .score-display {
+    font-size: 96px;
+    font-weight: 900;
+    color: #2DCC70;
+    line-height: 1;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-display .score-total {
+    font-size: 36px;
+    color: #9CA3AF;
+    font-weight: 600;
+    margin-left: 2px;
+  }
+  .end-comment {
+    font-size: 18px;
+    color: #1A1A1A;
+    font-weight: 600;
+    margin-bottom: 36px;
+  }
+  .end-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  /* ============ 动画 ============ */
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+  @keyframes pop {
+    0% { transform: scale(0); opacity: 0; }
+    60% { transform: scale(1.15); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .pop { animation: pop .45s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+  /* 顶部分割线(用来呼应原始绿色风格) */
+  .top-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+    background: #2DCC70;
+    opacity: .35;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 顶部分割线 -->
+  <div class="top-bar" style="display:none"></div>
+
+  <!-- ============ 开始页 ============ -->
+  <div class="screen start-screen" id="startScreen">
+    <img class="start-title-img" src="assets/title.png" alt="超特写专辑猜谜">
+
+    <!-- 3D 圆柱体封面轮播 (Originkit RoundCarousel 规格实现) -->
+    <div class="carousel-stage" id="carouselStage">
+      <div class="carousel-ring" id="carouselRing"></div>
+    </div>
+
+    <div class="start-rules">
+      <div class="rule">观察封面特写,选出正确专辑</div>
+      <div class="rule">每题 10 秒,答错或超时即失败</div>
+      <div class="rule">共 10 道题,看你能答对几道</div>
+    </div>
+    <button class="btn btn-primary" id="startBtn">开始挑战</button>
+  </div>
+
+  <!-- ============ 游戏中 ============ -->
+  <div class="screen hidden" id="gameScreen">
+    <div class="game-header">
+      <div class="game-header-row">
+        <button class="back-btn" id="backBtn">‹</button>
+        <div class="header-title">超特写专辑猜谜</div>
+        <div class="timer-pill" id="sessionTimer">0:00</div>
+      </div>
+    </div>
+
+    <div class="game-body">
+      <div class="counter-pill"><span id="qIndex">1</span>/10 <span class="diff-inline" id="diffLabel">简单</span></div>
+
+      <div class="countdown-wrap" id="countdownWrap">
+        <svg class="countdown-ring" viewBox="0 0 76 76">
+          <circle class="bg-ring" cx="38" cy="38" r="33"/>
+          <circle class="fg-ring" id="countdownRing" cx="38" cy="38" r="33"
+            stroke-dasharray="207.35" stroke-dashoffset="0"/>
+        </svg>
+        <div class="countdown-num" id="countdownNum">10</div>
+      </div>
+
+      <div class="cover-frame">
+        <div class="cover-inner" id="cover"></div>
+      </div>
+
+      <div class="question">这是哪本专辑?</div>
+
+      <div class="options" id="options"></div>
+    </div>
+
+    <div class="menu-icon" id="menuIcon">≡</div>
+  </div>
+
+  <!-- ============ 反馈弹窗 ============ -->
+  <div class="feedback" id="feedback">
+    <img id="fbImg" class="feedback-img" src="assets/awesome.png" alt="feedback">
+  </div>
+
+  <!-- ============ 结束页 ============ -->
+  <div class="screen end-screen hidden" id="endScreen">
+    <div class="end-title">本局结束</div>
+    <div class="score-display"><span id="finalScore">0</span><span class="score-total">/10</span></div>
+    <div class="end-comment" id="endComment">真厉害!</div>
+    <div class="end-actions">
+      <button class="btn btn-primary" id="restartBtn">再来一局</button>
+      <button class="btn btn-secondary" id="backToStartBtn">返回首页</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 专辑数据 - 真实封面图(从 周杰伦-封面包.zip 提取)
+ * avoid = 封面上标题/Logo 文字所在区域(百分比),随机放大时避开这些区域
+ * ============================================================ */
+const ALBUMS = [
+  { id:'jay',            title:'Jay',            artist:'周杰伦', img:'assets/covers/jay.jpg',              avoid:[{x1:20,y1:60,x2:80,y2:100}] },
+  { id:'fantasy',        title:'范特西',         artist:'周杰伦', img:'assets/covers/fantasy.jpg',          avoid:[{x1:0,y1:60,x2:50,y2:100}] },
+  { id:'eight-dimensions',title:'八度空间',      artist:'周杰伦', img:'assets/covers/eight-dimensions.jpg', avoid:[{x1:0,y1:30,x2:60,y2:100}] },
+  { id:'ye-huimei',      title:'叶惠美',         artist:'周杰伦', img:'assets/covers/ye-huimei.jpg',        avoid:[{x1:20,y1:0,x2:80,y2:22},{x1:20,y1:78,x2:80,y2:100}] },
+  { id:'qilixiang',      title:'七里香',         artist:'周杰伦', img:'assets/covers/qilixiang.jpg',        avoid:[{x1:0,y1:70,x2:40,y2:100}] },
+  { id:'november-chopin',title:'十一月的萧邦',   artist:'周杰伦', img:'assets/covers/november-chopin.jpg',  avoid:[{x1:20,y1:65,x2:80,y2:100}] },
+  { id:'still-fantasy',  title:'依然范特西',     artist:'周杰伦', img:'assets/covers/still-fantasy.jpg',    avoid:[{x1:55,y1:20,x2:100,y2:80}] },
+  { id:'on-the-run',     title:'我很忙',         artist:'周杰伦', img:'assets/covers/on-the-run.jpg',       avoid:[{x1:60,y1:0,x2:100,y2:30}] },
+  { id:'capricorn',      title:'魔杰座',         artist:'周杰伦', img:'assets/covers/capricorn.jpg',        avoid:[{x1:0,y1:65,x2:45,y2:100}] },
+  { id:'the-era',        title:'跨时代',         artist:'周杰伦', img:'assets/covers/the-era.jpg',          avoid:[{x1:50,y1:65,x2:100,y2:100}] },
+  { id:'exclamation',    title:'惊叹号',         artist:'周杰伦', img:'assets/covers/exclamation.jpg',      avoid:[{x1:50,y1:0,x2:100,y2:30},{x1:30,y1:30,x2:70,y2:70}] },
+  { id:'opus-12',        title:'十二新作',       artist:'周杰伦', img:'assets/covers/opus-12.jpg',          avoid:[{x1:0,y1:65,x2:50,y2:100}] },
+  { id:'aiyo-not-bad',   title:'哎呦,不错哦',    artist:'周杰伦', img:'assets/covers/aiyo-not-bad.jpg',     avoid:[{x1:20,y1:65,x2:80,y2:100}] },
+  { id:'bedtime-stories',title:'周杰伦的床边故事',artist:'周杰伦',img:'assets/covers/bedtime-stories.jpg', avoid:[{x1:40,y1:65,x2:100,y2:100}] },
+  { id:'greatest-works', title:'最伟大的作品',   artist:'周杰伦', img:'assets/covers/greatest-works.jpg',   avoid:[{x1:0,y1:0,x2:100,y2:30}] },
+  { id:'son-of-sun',     title:'太阳之子',       artist:'周杰伦', img:'assets/covers/son-of-sun.jpg',       avoid:[{x1:10,y1:0,x2:90,y2:30}] }
+];
+
+/* ---------- 难度梯度:2/3/3/2 = 简单/普通/中等/困难 ----------
+ * 放大倍数(scale)直接控制可见区域大小
+ *   简单 scale 2  → 可见 1/2 × 1/2 = 1/4 面积
+ *   普通 scale 3  → 可见 1/3 × 1/3 = 1/9 面积
+ *   中等 scale 5  → 可见 1/5 × 1/5 = 1/25 面积
+ *   困难 scale 10 → 可见 1/10 × 1/10 = 1/100 面积
+ */
+const DIFFICULTY = [
+  { scale: 2,  label: '简单', cls: 'easy'   },  // Q1-2
+  { scale: 3,  label: '普通', cls: 'normal' },  // Q3-5
+  { scale: 5,  label: '中等', cls: 'medium' },  // Q6-8
+  { scale: 10, label: '困难', cls: 'hard'   }   // Q9-10
+];
+function getDifficulty(qIndex) {
+  if (qIndex < 2)  return DIFFICULTY[0];  // Q1-2
+  if (qIndex < 5)  return DIFFICULTY[1];  // Q3-5
+  if (qIndex < 8)  return DIFFICULTY[2];  // Q6-8
+  return DIFFICULTY[3];                    // Q9-10
+}
+
+/* ---------- 随机放大位置(避开封面标题文字) ----------
+ * avoid = 封面上文字所在的矩形区域(百分比)
+ * 可见区域 = 以 (x,y) 为中心,scale 决定边长(100/scale %)
+ * 检查可见区域是否与任何 avoid 矩形重叠,重叠则重试
+ */
+function isSafePosition(x, y, scale, avoidZones) {
+  const half = 50 / scale;  // 可见区域半边长(百分比)
+  const vx1 = x - half, vx2 = x + half;
+  const vy1 = y - half, vy2 = y + half;
+  for (const z of avoidZones) {
+    // 矩形重叠判定
+    if (vx2 > z.x1 && vx1 < z.x2 && vy2 > z.y1 && vy1 < z.y2) return false;
+  }
+  return true;
+}
+function getRandomSafePos(scale, avoidZones) {
+  for (let i = 0; i < 100; i++) {
+    const x = Math.round(Math.random() * 100);
+    const y = Math.round(Math.random() * 100);
+    if (isSafePosition(x, y, scale, avoidZones)) return { x, y };
+  }
+  // 100 次都没找到(理论上不会发生),退回 50,50
+  return { x: 50, y: 50 };
+}
+
+/* ============================================================
+ * 游戏状态
+ * ============================================================ */
+const state = {
+  currentQ: 0,
+  score: 0,
+  timeLeft: 10,
+  isAnswered: false,
+  questions: [],
+  countdownTimer: null,
+  sessionTimer: null,
+  sessionStart: 0,
+  currentAlbum: null
+};
+
+const TOTAL = 10;
+const TIME_PER_Q = 10;
+
+/* ---------- 工具 ---------- */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const $ = id => document.getElementById(id);
+const RING_LEN = 2 * Math.PI * 33;   // ≈ 207.35
+
+/* ---------- 生成题目 ---------- */
+function buildQuestions() {
+  const picked = shuffle(ALBUMS).slice(0, TOTAL);
+  return picked.map(album => {
+    const distractors = shuffle(ALBUMS.filter(a => a.id !== album.id)).slice(0, 2);
+    const options = shuffle([album, ...distractors]);
+    return { album, options };
+  });
+}
+
+/* ---------- 屏幕切换 ---------- */
+function show(screenId) {
+  ['startScreen', 'gameScreen', 'endScreen'].forEach(id => {
+    $(id).classList.toggle('hidden', id !== screenId);
+  });
+}
+
+/* ---------- 开始游戏 ---------- */
+function startGame() {
+  clearInterval(state.countdownTimer);
+  clearInterval(state.sessionTimer);
+  state.currentQ = 0;
+  state.score = 0;
+  state.questions = buildQuestions();
+  state.sessionStart = Date.now();
+
+  show('gameScreen');
+  startSessionTimer();
+  showQuestion();
+}
+
+/* ---------- 本局计时 ---------- */
+function startSessionTimer() {
+  const el = $('sessionTimer');
+  const tick = () => {
+    const sec = Math.floor((Date.now() - state.sessionStart) / 1000);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    el.textContent = `本局时长: ${m}:${s.toString().padStart(2,'0')}`;
+  };
+  tick();
+  state.sessionTimer = setInterval(tick, 1000);
+}
+
+/* ---------- 出题 ---------- */
+function showQuestion() {
+  const q = state.questions[state.currentQ];
+  state.currentAlbum = q.album;
+  state.isAnswered = false;
+  state.timeLeft = TIME_PER_Q;
+
+  $('qIndex').textContent = state.currentQ + 1;
+
+  // 难度梯度
+  const diff = getDifficulty(state.currentQ);
+  const diffEl = $('diffLabel');
+  if (diffEl) diffEl.textContent = diff.label;
+
+  // 封面:直接展示放大状态(无从小放大的动画)
+  const cover = $('cover');
+  cover.style.backgroundImage = `url("${q.album.img}")`;
+
+  // 随机放大位置(避开封面标题文字区域,防止泄漏答案)
+  const pos = getRandomSafePos(diff.scale, q.album.avoid || []);
+  const randX = pos.x;
+  const randY = pos.y;
+
+  // 关闭过渡 → 直接设到放大状态 → 强制 reflow → 恢复过渡(给答错/答对时的缩回用)
+  cover.style.transition = 'none';
+  cover.style.transformOrigin = `${randX}% ${randY}%`;
+  cover.style.transform = `scale(${diff.scale})`;
+  void cover.offsetWidth;            // 强制 reflow,让上面的 transform 立即生效
+  cover.style.transition = '';        // 恢复 CSS 里定义的 0.7s 过渡
+
+  // 选项
+  const letters = ['A', 'B', 'C'];
+  const optionsEl = $('options');
+  optionsEl.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.dataset.idx = i;
+    btn.innerHTML = `<span class="option-letter">${letters[i]}.</span>《${opt.title}》<span class="option-mark">${opt.id === q.album.id ? '✓' : '✗'}</span>`;
+    btn.onclick = () => handleAnswer(i);
+    optionsEl.appendChild(btn);
+  });
+
+  startCountdown();
+}
+
+/* ---------- 倒计时 ---------- */
+function startCountdown() {
+  clearInterval(state.countdownTimer);
+  const wrap = $('countdownWrap');
+  const num = $('countdownNum');
+  const ring = $('countdownRing');
+  wrap.classList.remove('warning');
+  wrap.classList.remove('is-hidden');   // 重新出题时显示倒计时
+  ring.style.strokeDashoffset = '0';
+  num.textContent = TIME_PER_Q;
+
+  state.countdownTimer = setInterval(() => {
+    if (state.isAnswered) {
+      clearInterval(state.countdownTimer);
+      return;
+    }
+    state.timeLeft--;
+    num.textContent = state.timeLeft;
+    // 圆环倒数(每 1s 走一格)
+    const offset = RING_LEN * (TIME_PER_Q - state.timeLeft) / TIME_PER_Q;
+    ring.style.strokeDashoffset = offset;
+    if (state.timeLeft <= 3) wrap.classList.add('warning');
+
+    if (state.timeLeft <= 0) {
+      clearInterval(state.countdownTimer);
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+/* ---------- 用户作答 ---------- */
+function handleAnswer(idx) {
+  if (state.isAnswered) return;
+  state.isAnswered = true;
+  clearInterval(state.countdownTimer);
+
+  const q = state.questions[state.currentQ];
+  const selected = q.options[idx];
+  const isCorrect = selected.id === q.album.id;
+
+  revealCover();
+  highlightOptions(q, idx, isCorrect);
+  showFeedback(isCorrect);
+  if (isCorrect) {
+    state.score++;
+    vibrate(20);
+  } else {
+    vibrate([0, 40, 30, 40]);
+  }
+
+  setTimeout(nextQuestion, 1700);
+}
+
+/* ---------- 超时 ---------- */
+function handleTimeout() {
+  if (state.isAnswered) return;
+  state.isAnswered = true;
+
+  const q = state.questions[state.currentQ];
+  revealCover();
+  highlightOptions(q, -1, false);
+  showFeedback(false);
+  vibrate([0, 40, 30, 40]);
+
+  setTimeout(nextQuestion, 1700);
+}
+
+/* ---------- 封面缩回原始尺寸 ---------- */
+function revealCover() {
+  const cover = $('cover');
+  // 只改 scale,保持 transformOrigin 不变,避免缩回时位置跳变
+  // scale=1 时 transformOrigin 不影响显示,封面就是原始满铺状态
+  cover.style.transform = 'scale(1)';
+}
+
+/* ---------- 高亮选项 ---------- */
+function highlightOptions(q, userIdx, isCorrect) {
+  const btns = document.querySelectorAll('.option');
+  btns.forEach((btn, i) => {
+    btn.classList.add('disabled');
+    const opt = q.options[i];
+    if (opt.id === q.album.id) btn.classList.add('correct');
+    if (i === userIdx && !isCorrect) btn.classList.add('wrong');
+  });
+}
+
+/* ---------- 反馈弹窗 ---------- */
+function showFeedback(isCorrect) {
+  const fb = $('feedback');
+  const img = $('fbImg');
+  img.src = isCorrect ? 'assets/awesome.png' : 'assets/oops.png';
+  // 判定正误时隐藏倒计时(避免和反馈图同时出现)
+  $('countdownWrap').classList.add('is-hidden');
+  // 触发入场动画
+  requestAnimationFrame(() => fb.classList.add('show'));
+  setTimeout(() => fb.classList.remove('show'), 1500);
+}
+
+/* ---------- 下一题 / 结束 ---------- */
+function nextQuestion() {
+  state.currentQ++;
+  if (state.currentQ >= TOTAL) endGame();
+  else showQuestion();
+}
+
+function endGame() {
+  clearInterval(state.sessionTimer);
+  show('endScreen');
+  $('finalScore').textContent = state.score;
+
+  const s = state.score;
+  let comment = '多听听歌吧';
+  if (s >= 9) comment = '乐坛之神!';
+  else if (s >= 7) comment = '资深乐迷!';
+  else if (s >= 5) comment = '表现不错!';
+  else if (s >= 3) comment = '继续努力~';
+  $('endComment').textContent = comment;
+}
+
+/* ---------- 振动反馈 ---------- */
+function vibrate(p) {
+  if (navigator.vibrate) {
+    try { navigator.vibrate(p); } catch(e){}
+  }
+}
+
+/* ============================================================
+ * 3D 圆柱体封面轮播 (Originkit RoundCarousel 规格实现)
+ * API: images / imageWidth / imageHeight / spacing / direction / tilt
+ *      cornerRadius / innerDim / perspective / drag / sensitivity
+ *      background / speed
+ * ============================================================ */
+function initRoundCarousel(config) {
+  const {
+    images = [],
+    imageWidth = 130,
+    imageHeight = 130,
+    spacing = 3,
+    direction = 'right',
+    tilt = -7,
+    cornerRadius = 22,
+    innerDim = 3.5,
+    perspective = 3000,
+    drag = true,
+    sensitivity = 5,
+    speed = 7
+  } = config;
+
+  const stage = $('carouselStage');
+  const ring = $('carouselRing');
+  if (!stage || !ring) return;
+
+  // 设置透视
+  stage.style.perspective = perspective + 'px';
+
+  const N = images.length;
+  const angleStep = 360 / N;
+  // 圆柱半径 = 卡片半宽 / tan(半角步) + spacing
+  const radius = (imageWidth / 2) / Math.tan((angleStep * Math.PI) / 360) + spacing * 12;
+
+  // 清空并创建卡片
+  ring.innerHTML = '';
+  images.forEach((src, i) => {
+    const card = document.createElement('div');
+    card.className = 'carousel-card';
+    card.style.width = imageWidth + 'px';
+    card.style.height = imageHeight + 'px';
+    card.style.transform = `translate(-50%,-50%) rotateY(${i * angleStep}deg) translateZ(${radius}px)`;
+
+    const front = document.createElement('div');
+    front.className = 'carousel-card-front';
+    front.style.backgroundImage = `url("${src}")`;
+    front.style.borderRadius = cornerRadius + 'px';
+
+    const back = document.createElement('div');
+    back.className = 'carousel-card-back';
+    back.style.backgroundImage = `url("${src}")`;
+    back.style.borderRadius = cornerRadius + 'px';
+    // innerDim 3.5 → brightness 0.35
+    const bright = innerDim / 10;
+    back.style.filter = `brightness(${bright}) scaleX(-1)`;
+
+    card.appendChild(front);
+    card.appendChild(back);
+    ring.appendChild(card);
+  });
+
+  // ---- 自动旋转 + 拖拽惯性 ----
+  let rotation = 0;
+  const speedFactor = speed * 0.04 * (direction === 'left' ? -1 : 1);
+  let isDragging = false;
+  let lastX = 0;
+  let velocity = 0;
+  let rafId = null;
+
+  function animate() {
+    if (!isDragging) {
+      rotation += speedFactor + velocity;
+      velocity *= 0.94;             // 惯性衰减
+      if (Math.abs(velocity) < 0.01) velocity = 0;
+    }
+    ring.style.transform = `rotateX(${tilt}deg) rotateY(${rotation}deg)`;
+    rafId = requestAnimationFrame(animate);
+  }
+  animate();
+
+  // ---- 拖拽交互 ----
+  if (!drag) return;
+
+  function getX(e) {
+    return e.touches ? e.touches[0].clientX : e.clientX;
+  }
+  function onStart(e) {
+    isDragging = true;
+    lastX = getX(e);
+    velocity = 0;
+    stage.style.cursor = 'grabbing';
+  }
+  function onMove(e) {
+    if (!isDragging) return;
+    if (e.cancelable) e.preventDefault();
+    const x = getX(e);
+    const delta = (x - lastX) * sensitivity * 0.15;
+    rotation += delta;
+    velocity = delta * 0.6;          // 记录速度供释放后惯性使用
+    lastX = x;
+  }
+  function onEnd() {
+    if (!isDragging) return;
+    isDragging = false;
+    stage.style.cursor = 'grab';
+  }
+
+  stage.addEventListener('mousedown', onStart);
+  stage.addEventListener('touchstart', onStart, { passive: true });
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('mouseup', onEnd);
+  window.addEventListener('touchend', onEnd);
+  window.addEventListener('touchcancel', onEnd);
+}
+
+/* ---- 初始化首页轮播 ---- */
+initRoundCarousel({
+  images: ALBUMS.map(a => a.img),    // 16 张周杰伦专辑封面
+  imageWidth: 130,
+  imageHeight: 130,
+  spacing: 3,
+  direction: 'right',
+  tilt: -7,
+  cornerRadius: 18,
+  innerDim: 3.5,
+  perspective: 3000,
+  drag: true,
+  sensitivity: 5,
+  speed: 7
+});
+
+/* ============================================================
+ * 事件绑定
+ * ============================================================ */
+$('startBtn').onclick = startGame;
+$('restartBtn').onclick = startGame;
+$('backToStartBtn').onclick = () => {
+  clearInterval(state.sessionTimer);
+  show('startScreen');
+};
+$('backBtn').onclick = () => {
+  if (state.isAnswered && state.currentQ === state.questions.length - 1) {
+    // 最后一题反馈中,允许返回
+  }
+  if (confirm('确定要返回首页吗?当前进度会丢失。')) {
+    clearInterval(state.countdownTimer);
+    clearInterval(state.sessionTimer);
+    show('startScreen');
+  }
+};
+$('menuIcon').onclick = () => {
+  alert('玩法说明\n\n• 观察专辑封面的局部特写\n• 从 3 个选项中选出正确专辑\n• 每题 10 秒,答错或超时即失败\n• 共 10 道题,看你能答对几道');
+};
+</script>
+</body>
+</html>
